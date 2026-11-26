@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Subir Proyectos a GitHub desde Visual Studio Code</title>
+<meta name="description" content="Guía paso a paso para subir proyectos a GitHub desde Visual Studio Code · Fundamentos de Programación">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#070b16; --bg2:#0d1426; --ink:#e8edf8; --muted:#97a3bd; --dim:#5d6a85;
+  --line:rgba(255,255,255,.08); --glass:rgba(255,255,255,.045);
+  --blue:#4f8cff; --violet:#8b5cf6; --green:#3ddc84; --orange:#ff8a3d; --red:#ff5d6c; --term:#0b0f17;
+  --radius:18px; --ease:cubic-bezier(.22,1,.36,1);
+  --sans:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,"Cascadia Code",Consolas,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);color:var(--ink);font-family:var(--sans);overflow:hidden;-webkit-font-smoothing:antialiased}
+::selection{background:var(--blue);color:#fff}
+
+/* ---------- Fondo animado ---------- */
+.bg{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none}
+.blob{position:absolute;border-radius:50%;filter:blur(90px);opacity:.45;animation:float 22s ease-in-out infinite alternate}
+.b1{width:520px;height:520px;background:#2a4dff;top:-140px;left:-120px}
+.b2{width:460px;height:460px;background:#7c3aed;bottom:-160px;right:-80px;animation-delay:-7s}
+.b3{width:340px;height:340px;background:#00b38f;top:40%;left:55%;opacity:.22;animation-delay:-13s}
+@keyframes float{0%{transform:translate(0,0) scale(1)}50%{transform:translate(60px,40px) scale(1.12)}100%{transform:translate(-40px,70px) scale(.95)}}
+.grid{position:absolute;inset:0;background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:56px 56px;mask-image:radial-gradient(ellipse at center,#000 30%,transparent 75%);opacity:.55}
+
+/* ---------- Estructura ---------- */
+.deck{position:relative;z-index:1;height:100%;width:100%}
+.slide{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:96px 6vw 110px;opacity:0;visibility:hidden;transform:translateX(60px) scale(.98);transition:opacity .6s var(--ease),transform .7s var(--ease),visibility 0s linear .7s;overflow-y:auto}
+.slide.prev{transform:translateX(-60px) scale(.98)}
+.slide.active{opacity:1;visibility:visible;transform:none;transition:opacity .6s var(--ease),transform .7s var(--ease),visibility 0s}
+.inner{width:100%;max-width:1080px;margin:auto}
+.slide .r{opacity:0;transform:translateY(22px);filter:blur(6px)}
+.slide.active .r{animation:rise .8s var(--ease) forwards;animation-delay:calc(var(--i,0) * 90ms + 120ms)}
+@keyframes rise{to{opacity:1;transform:none;filter:none}}
+
+/* ---------- Tipografía ---------- */
+.eyebrow{display:inline-flex;align-items:center;gap:10px;font-size:.82rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--blue);margin-bottom:18px}
+.badge{display:inline-grid;place-items:center;min-width:34px;height:34px;padding:0 10px;border-radius:999px;background:linear-gradient(135deg,var(--blue),var(--violet));color:#fff;font-size:.95rem;letter-spacing:0;box-shadow:0 6px 24px -6px rgba(79,140,255,.7)}
+h1{font-size:clamp(2.4rem,5.6vw,4.6rem);line-height:1.03;font-weight:800;letter-spacing:-.035em}
+h2{font-size:clamp(1.9rem,3.6vw,3rem);line-height:1.1;font-weight:800;letter-spacing:-.03em;margin-bottom:22px}
+.grad{background:linear-gradient(100deg,#fff 10%,#9cc0ff 45%,#c4a8ff 80%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{font-size:clamp(1.05rem,1.6vw,1.3rem);line-height:1.6;color:var(--muted);max-width:860px;margin-bottom:28px}
+.lead b,.card b,li b{color:var(--ink);font-weight:700}
+.label{color:var(--muted);font-size:1.02rem;margin:22px 0 10px}
+
+/* ---------- Componentes ---------- */
+.cards{display:grid;gap:18px}
+.c3{grid-template-columns:repeat(3,1fr)} .c2{grid-template-columns:repeat(2,1fr)}
+.card{position:relative;background:var(--glass);border:1px solid var(--line);border-radius:var(--radius);padding:24px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);transition:transform .45s var(--ease),border-color .3s,background .3s;overflow:hidden}
+.card::before{content:"";position:absolute;inset:0;background:radial-gradient(400px circle at var(--mx,50%) var(--my,0%),rgba(79,140,255,.16),transparent 45%);opacity:0;transition:opacity .3s}
+.card:hover{transform:translateY(-4px);border-color:rgba(79,140,255,.45)}
+.card:hover::before{opacity:1}
+.card h3{font-size:1.15rem;font-weight:700;margin:14px 0 8px}
+.card p{color:var(--muted);line-height:1.55;font-size:.98rem}
+.ico{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;background:linear-gradient(135deg,rgba(79,140,255,.22),rgba(139,92,246,.22));border:1px solid rgba(139,92,246,.35)}
+.ico svg{width:22px;height:22px;stroke:#b9ccff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.num{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:800;background:linear-gradient(135deg,var(--blue),var(--violet));flex:none}
+
+.steps{list-style:none;display:grid;gap:14px;counter-reset:s}
+.steps li{counter-increment:s;display:flex;align-items:center;gap:16px;background:var(--glass);border:1px solid var(--line);border-radius:14px;padding:14px 18px;font-size:1.05rem;color:var(--muted);line-height:1.5}
+.steps li::before{content:counter(s);width:34px;height:34px;flex:none;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#fff;background:linear-gradient(135deg,var(--blue),var(--violet))}
+
+.note{display:flex;gap:14px;align-items:flex-start;margin-top:24px;padding:16px 20px;border-radius:14px;background:linear-gradient(90deg,rgba(255,138,61,.14),rgba(255,138,61,.04));border:1px solid rgba(255,138,61,.3);color:#ffd9bf;line-height:1.55}
+.note svg{width:22px;height:22px;flex:none;stroke:var(--orange);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;margin-top:1px}
+.note b{color:#fff}
+code.i{font-family:var(--mono);font-size:.92em;background:rgba(255,255,255,.08);border:1px solid var(--line);padding:2px 7px;border-radius:6px;color:#cfe0ff}
+
+/* Terminal */
+.term{background:var(--term);border:1px solid rgba(255,255,255,.1);border-radius:14px;overflow:hidden;box-shadow:0 20px 50px -20px rgba(0,0,0,.8),0 0 0 1px rgba(79,140,255,.05);margin:6px 0}
+.term-bar{display:flex;align-items:center;gap:8px;padding:9px 14px;background:rgba(255,255,255,.04);border-bottom:1px solid rgba(255,255,255,.06);font:500 .75rem var(--mono);color:var(--dim)}
+.dot{width:11px;height:11px;border-radius:50%}
+.dot:nth-child(1){background:#ff5f57}.dot:nth-child(2){background:#febc2e}.dot:nth-child(3){background:#28c840}
+.term-bar span.t{margin-left:8px}
+.copy{margin-left:auto;font:600 .72rem var(--sans);color:var(--muted);background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:8px;padding:5px 10px;cursor:pointer;transition:.2s}
+.copy:hover{color:#fff;border-color:var(--blue)}
+.copy.ok{color:var(--green);border-color:var(--green)}
+.term pre{padding:18px 20px;font:500 clamp(.95rem,1.5vw,1.15rem)/1.5 var(--mono);color:#7ee787;white-space:pre-wrap;word-break:break-word;min-height:1.5em}
+.term pre::before{content:"$ ";color:var(--blue)}
+.term.out pre{color:#c9d4ea}.term.out pre::before{content:""}
+.caret{display:inline-block;width:.6em;height:1.1em;background:#7ee787;vertical-align:-.18em;margin-left:2px;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+
+/* Portada */
+.cover{display:grid;grid-template-columns:1.15fr .85fr;gap:40px;align-items:center}
+.flow{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:34px}
+.pill{font:600 .95rem var(--mono);padding:10px 16px;border-radius:12px;background:var(--term);border:1px solid rgba(126,231,135,.25);color:#7ee787;box-shadow:0 0 0 0 rgba(126,231,135,.4);animation:pulse 3.2s ease-in-out infinite}
+.pill:nth-of-type(2){animation-delay:.4s}.pill:nth-of-type(3){animation-delay:.8s}.pill:nth-of-type(4){animation-delay:1.2s}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(126,231,135,0)}50%{box-shadow:0 0 22px 2px rgba(126,231,135,.22)}}
+.arrow{color:var(--dim);font-weight:700}
+.graph svg{width:100%;height:auto;overflow:visible}
+.graph .ln{fill:none;stroke-width:4;stroke-linecap:round;stroke-dasharray:600;stroke-dashoffset:600}
+.slide.active .graph .ln{animation:draw 2s var(--ease) forwards .4s}
+.graph .ln.b{animation-delay:1s!important}
+.graph circle{transform-box:fill-box;transform-origin:center;transform:scale(0)}
+.slide.active .graph circle{animation:pop .5s var(--ease) forwards;animation-delay:calc(var(--d) * 1ms)}
+@keyframes draw{to{stroke-dashoffset:0}}
+@keyframes pop{to{transform:scale(1)}}
+.graph text{font:600 13px var(--mono);fill:var(--muted)}
+
+/* Comparación */
+.vs{display:grid;grid-template-columns:1fr auto 1fr;gap:18px;align-items:stretch}
+.vs .mid{display:grid;place-items:center;font-weight:800;color:var(--dim);font-size:1.2rem}
+.tag{display:inline-block;padding:7px 16px;border-radius:999px;font-weight:800;font-size:1rem}
+.tag.git{background:linear-gradient(135deg,#f05133,#ff8a3d)}
+.tag.gh{background:linear-gradient(135deg,#24292f,#57606a);border:1px solid rgba(255,255,255,.2)}
+.card ul{list-style:none;margin-top:16px;display:grid;gap:10px}
+.card ul li{position:relative;padding-left:20px;color:var(--muted);line-height:1.45}
+.card ul li::before{content:"";position:absolute;left:0;top:.55em;width:8px;height:8px;border-radius:50%;background:var(--blue)}
+
+/* Filas de opciones */
+.rows{display:grid;gap:12px}
+.row{display:grid;grid-template-columns:240px 1fr;gap:20px;align-items:center;padding:16px 22px;border-radius:14px;background:var(--glass);border:1px solid var(--line);transition:.3s}
+.row:hover{border-color:rgba(79,140,255,.45);transform:translateX(6px)}
+.row .k{font-weight:700}
+.row .v{font-weight:700;color:#8fb5ff}
+
+/* Atajo teclado */
+.kbd-wrap{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:24px;padding:18px 22px;border-radius:14px;background:var(--term);border:1px solid rgba(255,255,255,.1);color:var(--muted)}
+kbd{font:700 1rem var(--mono);padding:8px 13px;border-radius:9px;background:linear-gradient(#1c2333,#121826);border:1px solid rgba(255,255,255,.14);border-bottom-width:3px;color:#fff}
+
+/* Leyenda status */
+.legend{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:18px}
+.legend div{padding:16px 18px;border-radius:14px;border:1px solid;font-family:var(--mono);font-size:.98rem}
+.legend .red{background:rgba(255,93,108,.08);border-color:rgba(255,93,108,.35);color:#ff9aa4}
+.legend .grn{background:rgba(61,220,132,.08);border-color:rgba(61,220,132,.35);color:#86efac}
+.legend small{display:block;font-family:var(--sans);color:var(--muted);margin-top:6px;font-size:.9rem}
+
+/* Panel VS Code */
+.card .head{display:flex;align-items:center;gap:12px}
+.card .head h3{margin:0;flex:1}
+.chip{font:600 .8rem var(--mono);color:#7ee787;background:var(--term);border:1px solid rgba(126,231,135,.25);padding:6px 10px;border-radius:8px;white-space:nowrap}
+.card .head + p{margin-top:12px}
+
+/* Tabla resumen */
+.table{border-radius:var(--radius);overflow:hidden;border:1px solid var(--line);background:var(--glass)}
+.table div.tr{display:grid;grid-template-columns:1.3fr 1fr;border-top:1px solid var(--line);transition:background .25s}
+.table div.tr:first-child{border-top:0}
+.table div.tr:hover{background:rgba(79,140,255,.08)}
+.table .cmd{font:500 .95rem var(--mono);color:#7ee787;padding:11px 20px;display:flex;align-items:center;gap:10px}
+.table .cmd .n{font:700 .72rem var(--sans);color:var(--dim);min-width:18px}
+.table .desc{padding:11px 20px;color:var(--muted);border-left:1px solid var(--line)}
+
+/* Problemas */
+.issue h3{color:#ffb38a;font-size:1.05rem;margin:0 0 6px}
+.final{margin-top:26px;text-align:center;font-size:clamp(1.1rem,2vw,1.4rem);font-weight:700}
+.confetti{position:fixed;inset:0;pointer-events:none;z-index:5}
+
+/* ---------- Navegación ---------- */
+.top{position:fixed;top:0;left:0;right:0;z-index:10;display:flex;align-items:center;justify-content:space-between;padding:20px 28px;pointer-events:none}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:.9rem;color:var(--muted);pointer-events:auto}
+.brand svg{width:22px;height:22px;fill:var(--ink)}
+.tools{display:flex;gap:8px;pointer-events:auto}
+.btn{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:rgba(255,255,255,.05);border:1px solid var(--line);color:var(--muted);cursor:pointer;transition:.2s;backdrop-filter:blur(10px)}
+.btn:hover{color:#fff;border-color:var(--blue);background:rgba(79,140,255,.12)}
+.btn svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.bottom{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;align-items:center;justify-content:center;gap:18px;padding:22px}
+.counter{font:600 .85rem var(--mono);color:var(--muted);min-width:70px;text-align:center}
+.counter b{color:#fff}
+.dots{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:50vw}
+.dots button{width:8px;height:8px;border-radius:99px;border:0;background:rgba(255,255,255,.18);cursor:pointer;transition:width .4s var(--ease),background .3s}
+.dots button.on{width:26px;background:linear-gradient(90deg,var(--blue),var(--violet))}
+.progress{position:fixed;top:0;left:0;height:3px;z-index:11;background:linear-gradient(90deg,var(--blue),var(--violet),var(--green));transition:width .6s var(--ease);box-shadow:0 0 12px rgba(79,140,255,.8)}
+
+/* Vista general */
+.overview{position:fixed;inset:0;z-index:20;background:rgba(7,11,22,.88);backdrop-filter:blur(18px);display:none;overflow:auto;padding:80px 6vw 40px}
+.overview.open{display:block;animation:fade .3s}
+@keyframes fade{from{opacity:0}}
+.overview h4{font-size:1.4rem;margin-bottom:24px}
+.ov-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
+.ov-item{text-align:left;padding:18px;border-radius:14px;background:var(--glass);border:1px solid var(--line);color:var(--ink);cursor:pointer;font:600 .95rem var(--sans);transition:.25s;line-height:1.4}
+.ov-item span{display:block;font:600 .75rem var(--mono);color:var(--blue);margin-bottom:8px}
+.ov-item:hover,.ov-item.on{border-color:var(--blue);transform:translateY(-3px);background:rgba(79,140,255,.1)}
+.hint{position:fixed;right:28px;bottom:26px;z-index:10;font-size:.78rem;color:var(--dim)}
+.hint kbd{font-size:.7rem;padding:2px 6px;border-bottom-width:2px}
+
+/* ---------- Responsive ---------- */
+@media (max-width:860px){
+  .slide{padding:84px 22px 100px;align-items:flex-start}
+  .c3,.c2,.cover,.vs,.legend{grid-template-columns:1fr}
+  .vs .mid{display:none}
+  .row{grid-template-columns:1fr;gap:4px}
+  .graph{display:none}
+  .hint{display:none}
+  .table div.tr{grid-template-columns:1fr}
+  .table .desc{border-left:0;padding-top:0}
+  .dots{display:none}
+  .top{background:linear-gradient(var(--bg) 65%,transparent);padding:16px 18px}
+  .bottom{background:linear-gradient(transparent,var(--bg) 45%);padding:16px}
+  .brand{font-size:.8rem}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-delay:0ms!important;transition-duration:.01ms!important}
+  .slide .r{opacity:1;transform:none;filter:none}
+}
+</style>
+</head>
+<body>
+
+<div class="bg"><div class="grid"></div><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div></div>
+<div class="progress" id="progress"></div>
+
+<header class="top">
+  <div class="brand">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.1.79-.25.79-.56v-2c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.69-1.28-1.69-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.03 1.76 2.69 1.25 3.35.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.58.23 2.75.11 3.04.74.8 1.18 1.83 1.18 3.08 0 4.41-2.69 5.38-5.25 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
+    Git &amp; GitHub · Fundamentos de Programación
+  </div>
+  <div class="tools">
+    <button class="btn" id="ovBtn" title="Vista general (O)" aria-label="Vista general"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></button>
+    <button class="btn" id="fsBtn" title="Pantalla completa (F)" aria-label="Pantalla completa"><svg viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg></button>
+  </div>
+</header>
+
+<main class="deck" id="deck">
+
+<!-- 1 Portada -->
+<section class="slide" data-title="Portada">
+  <div class="inner cover">
+    <div>
+      <div class="eyebrow r" style="--i:0">Guía paso a paso · Fundamentos de Programación</div>
+      <h1 class="r" style="--i:1"><span class="grad">Subir proyectos a GitHub</span><br>desde Visual Studio Code</h1>
+      <div class="flow r" style="--i:3">
+        <span class="pill">git init</span><span class="arrow">→</span>
+        <span class="pill">git add</span><span class="arrow">→</span>
+        <span class="pill">git commit</span><span class="arrow">→</span>
+        <span class="pill">git push</span>
+      </div>
+      <p class="label r" style="--i:4">Usa <kbd>→</kbd> o <kbd>Espacio</kbd> para avanzar</p>
+    </div>
+    <div class="graph r" style="--i:2" aria-hidden="true">
+      <svg viewBox="0 0 360 300">
+        <path class="ln" stroke="#4f8cff" d="M30 150 H330"/>
+        <path class="ln b" stroke="#8b5cf6" d="M110 150 C150 150 150 70 190 70 H250 C290 70 290 150 330 150"/>
+        <circle cx="30" cy="150" r="11" fill="#4f8cff" style="--d:400"/>
+        <circle cx="110" cy="150" r="11" fill="#4f8cff" style="--d:700"/>
+        <circle cx="190" cy="70" r="11" fill="#8b5cf6" style="--d:1500"/>
+        <circle cx="250" cy="70" r="11" fill="#8b5cf6" style="--d:1800"/>
+        <circle cx="210" cy="150" r="11" fill="#4f8cff" style="--d:1100"/>
+        <circle cx="330" cy="150" r="15" fill="#3ddc84" style="--d:2200"/>
+        <text x="8" y="185">init</text><text x="92" y="185">add</text><text x="186" y="185">commit</text>
+        <text x="200" y="45">rama</text><text x="312" y="190">push</text>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- 2 Qué es Git -->
+<section class="slide" data-title="¿Qué es Git?">
+  <div class="inner">
+    <div class="eyebrow r" style="--i:0">Conceptos</div>
+    <h2 class="r" style="--i:1">¿Qué es <span class="grad">Git</span>?</h2>
+    <p class="lead r" style="--i:2"><b>Git</b> es un sistema de control de versiones distribuido: registra cada cambio que haces en los archivos de tu proyecto para que puedas ver el historial, volver a una versión anterior y trabajar en equipo sin perder trabajo.</p>
+    <div class="cards c3">
+      <div class="card r" style="--i:3"><div class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div><h3>Historial de cambios</h3><p>Cada commit guarda una “foto” del proyecto con su fecha, autor y mensaje.</p></div>
+      <div class="card r" style="--i:4"><div class="ico"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></div><h3>Trabaja en local</h3><p>Se instala en tu computador y funciona sin conexión a internet.</p></div>
+      <div class="card r" style="--i:5"><div class="ico"><svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="8" r="2.5"/><path d="M6 8.5v7M18 10.5c0 4-6 3-11 6"/></svg></div><h3>Ramas</h3><p>Permiten probar ideas en paralelo sin dañar la versión principal.</p></div>
+    </div>
+    <div class="note r" style="--i:6"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v4h1"/></svg><div>Git fue creado en 2005 por Linus Torvalds (creador de Linux). Es gratuito y de código abierto. Comandos como <b>git init</b>, <b>git add</b> y <b>git commit</b> son de Git.</div></div>
+  </div>
+</section>
+
+<!-- 3 Qué es GitHub -->
+<section class="slide" data-title="¿Qué es GitHub?">
+  <div class="inner">
+    <div class="eyebrow r" style="--i:0">Conceptos</div>
+    <h2 class="r" style="--i:1">¿Qué es <span class="grad">GitHub</span>?</h2>
+    <p class="lead r" style="--i:2"><b>GitHub</b> es una plataforma web que aloja repositorios Git en la nube. Allí guardas una copia de tu proyecto, la compartes con tu docente o compañeros y colaboras con otras personas.</p>
+    <div class="vs">
+      <div class="card r" style="--i:3"><span class="tag git">Git</span>
+        <ul><li>Programa que se instala en tu computador</li><li>Funciona sin internet</li><li>Maneja el repositorio <b>local</b></li></ul></div>
+      <div class="mid r" style="--i:4">vs</div>
+      <div class="card r" style="--i:5"><span class="tag gh">GitHub</span>
+        <ul><li>Servicio web en github.com</li><li>Requiere internet y una cuenta</li><li>Aloja el repositorio <b>remoto</b></li></ul></div>
+    </div>
+    <div class="note r" style="--i:6"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3Z"/></svg><div>Git es la herramienta; GitHub es el lugar donde publicas tu repositorio. Los conectas con <b>git remote</b> y subes los cambios con <b>git push</b>.</div></div>
+  </div>
+</section>
+
+<!-- 4 Antes de empezar -->
+<section class="slide" data-title="Antes de empezar">
+  <div class="inner">
+    <div class="eyebrow r" style="--i:0">Requisitos</div>
+    <h2 class="r" style="--i:1">Antes de empezar</h2>
+    <p class="lead r" style="--i:2">Necesitas tener listo:</p>
+    <div class="cards c3">
+      <div class="card r" style="--i:3"><div class="num">1</div><h3>Git instalado</h3><p>git-scm.com/downloads</p></div>
+      <div class="card r" style="--i:4"><div class="num">2</div><h3>Visual Studio Code</h3><p>con tu proyecto de Programación</p></div>
+      <div class="card r" style="--i:5"><div class="num">3</div><h3>Cuenta en GitHub</h3><p>github.com (gratis)</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 5 Descarga -->
+<section class="slide" data-title="Instalar Git: descarga">
+  <div class="inner">
+    <div class="eyebrow r" style="--i:0">Instalación en Windows</div>
+    <h2 class="r" style="--i:1">Instalar Git en Windows: descarga</h2>
+    <ol class="steps">
+      <li class="r" style="--i:2"><span>Entra a <b>git-scm.com/downloads</b> y elige <b>Windows</b>.</span></li>
+      <li class="r" style="--i:3"><span>Descarga el instalador <b>64-bit Git for Windows Setup</b>.</span></li>
+      <li class="r" style="--i:4"><span>Abre el archivo <b>.exe</b> descargado y acepta el permiso de administrador.</span></li>
+    </ol>
+    <p class="label r" style="--i:5">Alternativa: instálalo desde PowerShell con un solo comando:</p>
+    <div class="term r" style="--i:6"><div class="term-bar"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span class="t">PowerShell</span><button class="copy">Copiar</button></div><pre data-code="winget install --id Git.Git -e --source winget"></pre></div>
+    <div class="note r" style="--i:7"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v4h1"/></svg><div>Para saber si tu Windows es de 64 bits: Configuración → Sistema → Acerca de → Tipo de sistema.</div></div>
+  </div>
+</section>
+
+<!-- 6 Asistente -->
+<section class="slide" data-title="Instalar Git: asistente">
+  <div class="inner">
+    <div class="eyebrow r" style="--i:0">Instalación en Windows</div>
+    <h2 class="r" style="--i:1">Opciones del asistente de instalación</h2>
+    <div class="rows">
+      <div class="row r" style="--i:2"><span class="k">Editor por defecto</span><span class="v">Use Visual Studio Code as Git's default editor</span></div>
+      <div class="row r" style="--i:3"><span class="k">Nombre de la rama inicial</span><span class="v">Override the default branch name → main</span></div>
+      <div class="row r" style="--i:4"><span class="k">Ajuste del PATH</span><span class="v">Git from the command line and also from 3rd-party software</span></div>
+      <div class="row r" style="--i:5"><span class="k">Demás pantallas</span><span class="v">Deja las opciones por defecto → Install → Finish</span></div>
+    </div>
+    <div class="note r" style="--i:6"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3Z"/></svg><div>Usar <b>main</b> como rama inicial evita el problema de la rama master que aparece al final de esta guía. Si alguna pantalla no aparece en tu versión, continúa con Next.</div></div>
+  </div>
+</section>
+
+<!-- 7 Terminal -->
+<section class="slide" data-title="Abrir la terminal">
+  <div class="inner">
+    <div class="eyebrow r" style="--i:0">Visual Studio Code</div>
+    <h2 class="r" style="--i:1">Abrir la terminal en VS Code</h2>
+    <ol class="steps">
+      <li class="r" style="--i:2"><span>Abre VS Code y ve a <b>Archivo → Abrir carpeta</b>, y elige la carpeta de tu proyecto.</span></li>
+      <li class="r" style="--i:3"><span>Abre la terminal integrada: menú <b>Terminal → Nueva terminal</b>.</span></li>
+      <li class="r" style="--i:4"><span>Verifica que la ruta de la terminal sea la carpeta de tu proyecto.</span></li>
+    </ol>
+    <div class="kbd-wrap r" style="--i:5">Atajo de teclado: <kbd>Ctrl</kbd> + <kbd>ñ</kbd> <span>o</span> <kbd>Ctrl</kbd> + <kbd>`</kbd></div>
+    <div class="note r" style="--i:6"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v4h1"/></svg><div>Todos los comandos de esta guía se escriben en esta terminal, dentro de la carpeta del proyecto.</div></div>
+  </div>
+</section>
+
+<!-- 8 Paso 1 -->
+<section class="slide" data-title="Verificar Git">
+  <div class="inner">
+    <div class="eyebrow r" style="--i:0"><span class="badge">1</span> Paso</div>
+    <h2 class="r" style="--i:1">Verificar que Git está instalado</h2>
+    <p class="label r" style="--i:2">Muestra la versión de Git instalada:</p>
+    <div class="term r" style="--i:3"><div class="term-bar"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span class="t">terminal</span><button class="copy">Copiar</button></div><pre data-code="git --version"></pre></div>
+    <p class="label r" style="--i:4">Debe aparecer algo como:</p>
+    <div class="term out r" style="--i:5"><div class="term-bar"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span class="t">salida</span></div><pre>git version 2.xx.x</pre></div>
+    <div class="note r" style="--i:6"><svg viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg><div>Si aparece un error ("no se reconoce el comando"), instala Git y reinicia VS Code.</div></div>
+  </div>
+</section>
+
+<!-- 9 Paso 2 -->
+<section class="slide" data-title="Configurar usuario">
+  <div class="inner">
+    <div class="eyebrow r" style="--i:0"><span class="badge">2</span> Paso</div>
+    <h2 class="r" style="--i:1">Configurar tu usuario <span style="color:var(--muted);font-weight:600">(una sola vez)</span></h2>
+    <p class="label r" style="--i:2">Configura tu nombre de usuario:</p>
+    <div class="term r" style="--i:3"><div class="term-bar"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span class="t">terminal</span><button class="copy">Copiar</button></div><pre data-code='git config --global user.name "&lt;usuario&gt;"'></pre></div>
+    <p class="label r" style="--i:4">Configura tu correo electrónico (el mismo de tu cuenta de GitHub):</p>
+    <div class="term r" style="--i:5"><div class="term-bar"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span class="t">terminal</span><button class="copy">Copiar</button></div><pre data-code='git config --global user.email "&lt;correo&gt;"'></pre></div>
+    <div class="note r" style="--i:6"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v4h1"/></svg><div>Reemplaza <b>&lt;usuario&gt;</b> y <b>&lt;correo&gt;</b> por tus datos reales. Se hace una vez por computador.</div></div>
+  </div>
+</section>
+
+<!-- 10 Paso 3 -->
+<section class="slide" data-title="git init">
+  <div class="inner">
+    <div class="eyebrow r" style="--i:0"><span class="badge">3</span> Paso</div>
+    <h2 class="r" style="--i:1">Iniciar el repositorio local</h2>
+    <p class="label r" style="--i:2">Convierte la carpeta de tu proyecto en un repositorio Git:</p>
+    <div class="term r" style="--i:3"><div class="term-bar"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span class="t">terminal</span><button class="copy">Copiar</button></div><pre data-code="git init"></pre></div>
+    <p class="lead r" style="--i:4;margin-top:20px">Se crea una carpeta oculta <code class="i">.git</code> donde Git guarda el historial del proyecto. En VS Code verás aparecer el ícono de control de código fuente.</p>
+    <div class="note r" style="--i:5"><svg viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg><div>Ejecuta <b>git init</b> solo una vez por proyecto y siempre dentro de la carpeta correcta.</div></div>
+  </div>
+</section>
+
+<!-- 11 Paso 4 -->
+<section class="slide" data-title="git status">
+  <div class="inner">
+    <div class="eyebrow r" style="--i:0"><span class="badge">4</span> Paso</div>
+    <h2 class="r" style="--i:1">Ver el estado de los archivos</h2>
+    <p class="label r" style="--i:2">Lista qué archivos son nuevos o fueron modificados:</p>
+    <div class="term r" style="--i:3"><div class="term-bar"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span class="t">terminal</span><button class="copy">Copiar</button></div><pre data-code="git status"></pre></div>
+    <div class="legend">
+      <div class="red r" style="--i:4">modified: main.py<small>Rojo: archivos con cambios sin agregar.</small></div>
+      <div class="grn r" style="--i:5">new file: main.py<small>Verde: archivos agregados, listos para el commit.</small></div>
+    </div>
+    <div class="note r" style="--i:6"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3Z"/></svg><div>Usa <b>git status</b> con frecuencia: te dice en qué punto estás.</div></div>
+  </div>
+</section>
+
+<!-- 12 Paso 5 -->
+<section class="slide" data-title="git add">
+  <div class="inner">
+    <div class="eyebrow r" style="--i:0"><span class="badge">5</span> Paso</div>
+    <h2 class="r" style="--i:1">Agregar los archivos</h2>
+    <p class="label r" style="--i:2">Agrega todos los archivos pendientes de cambios al área de preparación:</p>
+    <div class="term r" style="--i:3"><div class="term-bar"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span class="t">terminal</span><button class="copy">Copiar</button></div><pre data-code="git add --all"></pre></div>
+    <div class="note r" style="--i:4"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg><div>Vuelve a ejecutar <b>git status</b>: los archivos ahora aparecen en verde.</div></div>
+  </div>
+</section>
+
+<!-- 13 Paso 6 -->
+<section class="slide" data-title="git commit">
+  <div class="inner">
+    <div class="eyebrow r" style="--i:0"><span class="badge">6</span> Paso</div>
+    <h2 class="r" style="--i:1">Guardar los cambios (commit)</h2>
+    <p class="label r" style="--i:2">Guarda en el repositorio local todos los archivos agregados:</p>
+    <div class="term r" style="--i:3"><div class="term-bar"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span class="t">terminal</span><button class="copy">Copiar</button></div><pre data-code='git commit -m "&lt;mensaje&gt;"'></pre></div>
+    <p class="label r" style="--i:4">Ejemplo:</p>
+    <div class="term r" style="--i:5"><div class="term-bar"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span class="t">terminal</span><button class="copy">Copiar</button></div><pre data-code='git commit -m "Primer entrega Programación 1"'></pre></div>
+    <div class="note r" style="--i:6"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3Z"/></svg><div>El mensaje debe describir brevemente qué cambiaste.</div></div>
+  </div>
+</section>
+
+<!-- 14 Paso 7 -->
+<section class="slide" data-title="Crear repositorio remoto">
+  <div class="inner">
+    <div class="eyebrow r" style="--i:0"><span class="badge">7</span> Paso</div>
+    <h2 class="r" style="--i:1">Crear el repositorio remoto en GitHub</h2>
+    <div class="cards c2">
+      <ol class="steps">
+        <li class="r" style="--i:2"><span>Entra a <b>github.com</b> e inicia sesión.</span></li>
+        <li class="r" style="--i:3"><span>Haz clic en <b>+</b> (arriba a la derecha) → <b>New repository</b>.</span></li>
+        <li class="r" style="--i:4"><span>Escribe el nombre (ej. <b>programacion1-taller1</b>).</span></li>
+      </ol>
+      <ol class="steps" start="4" style="counter-reset:s 3">
+        <li class="r" style="--i:5"><span>Elige <b>Public</b>.</span></li>
+        <li class="r" style="--i:6"><span>Haz clic en <b>Create repository</b>.</span></li>
+        <li class="r" style="--i:7"><span>Copia la URL del repositorio (termina en <b>.git</b>).</span></li>
+      </ol>
+    </div>
+    <div class="note r" style="--i:8"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v4h1"/></svg><div>GitHub te mostrará una serie de comandos para subir el proyecto: son los mismos de las siguientes diapositivas.</div></div>
+  </div>
+</section>
+
+<!-- 15 Paso 8 -->
+<section class="slide" data-title="git remote">
+  <div class="inner">
+    <div class="eyebrow r" style="--i:0"><span class="badge">8</span> Paso</div>
+    <h2 class="r" style="--i:1">Vincular el repositorio local con el remoto</h2>
+    <p class="label r" style="--i:2">Conecta tu carpeta con el repositorio de GitHub:</p>
+    <div class="term r" style="--i:3"><div class="term-bar"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span class="t">terminal</span><button class="copy">Copiar</button></div><pre data-code="git remote add origin &lt;url&gt;"></pre></div>
+    <p class="label r" style="--i:4">Si te equivocaste de URL, cámbiala:</p>
+    <div class="term r" style="--i:5"><div class="term-bar"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span class="t">terminal</span><button class="copy">Copiar</button></div><pre data-code="git remote set-url origin &lt;url&gt;"></pre></div>
+    <p class="label r" style="--i:6">Verifica a qué repositorio remoto estás enlazado:</p>
+    <div class="term r" style="--i:7"><div class="term-bar"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span class="t">terminal</span><button class="copy">Copiar</button></div><pre data-code="git remote -v"></pre></div>
+  </div>
+</section>
+
+<!-- 16 Paso 9 -->
+<section class="slide" data-title="git pull">
+  <div class="inner">
+    <div class="eyebrow r" style="--i:0"><span class="badge">9</span> Paso</div>
+    <h2 class="r" style="--i:1">Traer los cambios de GitHub</h2>
+    <p class="lead r" style="--i:2">Si el repositorio remoto ya tiene archivos (por ejemplo un README creado en GitHub), primero tráelos:</p>
+    <div class="term r" style="--i:3"><div class="term-bar"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span class="t">terminal</span><button class="copy">Copiar</button></div><pre data-code="git pull --rebase origin main"></pre></div>
+    <div class="note r" style="--i:4"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v4h1"/></svg><div>Si creaste el repositorio vacío, puedes saltar este paso.</div></div>
+  </div>
+</section>
+
+<!-- 17 Paso 10 -->
+<section class="slide" data-title="git push">
+  <div class="inner">
+    <div class="eyebrow r" style="--i:0"><span class="badge">10</span> Paso</div>
+    <h2 class="r" style="--i:1">Subir el proyecto a <span class="grad">GitHub</span></h2>
+    <p class="label r" style="--i:2">Sube los cambios del repositorio local al remoto y especifica la rama principal:</p>
+    <div class="term r" style="--i:3"><div class="term-bar"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span class="t">terminal</span><button class="copy">Copiar</button></div><pre data-code="git push -u origin &lt;rama&gt;"></pre></div>
+    <p class="label r" style="--i:4">Ejemplo con la rama main:</p>
+    <div class="term r" style="--i:5"><div class="term-bar"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span class="t">terminal</span><button class="copy">Copiar</button></div><pre data-code="git push -u origin main"></pre></div>
+    <div class="note r" style="--i:6"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v4h1"/></svg><div>Si te pide iniciar sesión, autoriza con tu cuenta de GitHub en la ventana del navegador. Luego recarga la página del repositorio.</div></div>
+  </div>
+</section>
+
+<!-- 18 Panel VS Code -->
+<section class="slide" data-title="Opción visual en VS Code">
+  <div class="inner">
+    <div class="eyebrow r" style="--i:0">Opción visual</div>
+    <h2 class="r" style="--i:1">Git desde el panel de VS Code</h2>
+    <div class="cards c2">
+      <div class="card r" style="--i:2"><div class="head"><div class="num">1</div><h3>Inicializar</h3><span class="chip">git init</span></div><p>Abre Control de código fuente (<b>Ctrl + Shift + G</b>) → Inicializar repositorio.</p></div>
+      <div class="card r" style="--i:3"><div class="head"><div class="num">2</div><h3>Agregar</h3><span class="chip">git add --all</span></div><p>Pulsa <b>+</b> junto a cada archivo o junto a Cambios para agregarlos todos.</p></div>
+      <div class="card r" style="--i:4"><div class="head"><div class="num">3</div><h3>Confirmar</h3><span class="chip">git commit -m</span></div><p>Escribe el mensaje en la caja de texto y pulsa <b>Confirmar</b> (Commit).</p></div>
+      <div class="card r" style="--i:5"><div class="head"><div class="num">4</div><h3>Publicar</h3><span class="chip">git push</span></div><p>Pulsa <b>Publicar rama</b> y elige repositorio público o privado en GitHub.</p></div>
+    </div>
+    <div class="note r" style="--i:6"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v4h1"/></svg><div>Los botones hacen lo mismo que los comandos de esta guía. Si VS Code te lo pide, inicia sesión con tu cuenta de GitHub en el navegador.</div></div>
+  </div>
+</section>
+
+<!-- 19 Resumen -->
+<section class="slide" data-title="Resumen de comandos">
+  <div class="inner">
+    <div class="eyebrow r" style="--i:0">Resumen</div>
+    <h2 class="r" style="--i:1">Todos los comandos</h2>
+    <div class="table r" style="--i:2">
+      <div class="tr"><span class="cmd"><span class="n">01</span>git --version</span><span class="desc">Ver versión de Git</span></div>
+      <div class="tr"><span class="cmd"><span class="n">02</span>git config --global user.name</span><span class="desc">Configurar usuario</span></div>
+      <div class="tr"><span class="cmd"><span class="n">03</span>git config --global user.email</span><span class="desc">Configurar correo</span></div>
+      <div class="tr"><span class="cmd"><span class="n">04</span>git init</span><span class="desc">Iniciar repositorio</span></div>
+      <div class="tr"><span class="cmd"><span class="n">05</span>git status</span><span class="desc">Ver estado</span></div>
+      <div class="tr"><span class="cmd"><span class="n">06</span>git add --all</span><span class="desc">Agregar archivos</span></div>
+      <div class="tr"><span class="cmd"><span class="n">07</span>git commit -m "&lt;mensaje&gt;"</span><span class="desc">Guardar cambios</span></div>
+      <div class="tr"><span class="cmd"><span class="n">08</span>git remote add origin &lt;url&gt;</span><span class="desc">Vincular con GitHub</span></div>
+      <div class="tr"><span class="cmd"><span class="n">09</span>git pull --rebase origin main</span><span class="desc">Traer cambios</span></div>
+      <div class="tr"><span class="cmd"><span class="n">10</span>git push -u origin main</span><span class="desc">Subir proyecto</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- 20 Problemas -->
+<section class="slide" data-title="Problemas comunes" data-final>
+  <div class="inner">
+    <div class="eyebrow r" style="--i:0">Solución de problemas</div>
+    <h2 class="r" style="--i:1">Problemas comunes</h2>
+    <div class="cards c2">
+      <div class="card issue r" style="--i:2"><h3>"git" no se reconoce</h3><p>Git no está instalado o falta reiniciar VS Code.</p></div>
+      <div class="card issue r" style="--i:3"><h3>Error: remote origin already exists</h3><p>Usa <code class="i">git remote set-url origin &lt;url&gt;</code>.</p></div>
+      <div class="card issue r" style="--i:4"><h3>Rama master en lugar de main</h3><p>Ejecuta <code class="i">git branch -M main</code> antes del push.</p></div>
+      <div class="card issue r" style="--i:5"><h3>Push rechazado (rejected)</h3><p>Haz <code class="i">git pull --rebase origin main</code> y vuelve a intentar.</p></div>
+    </div>
+    <p class="final r" style="--i:6">🎉 <span class="grad">¡Listo! Ya puedes compartir tus proyectos de Fundamentos de Programación en GitHub.</span></p>
+  </div>
+</section>
+
+</main>
+
+<nav class="bottom">
+  <button class="btn" id="prev" aria-label="Anterior"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></button>
+  <div class="dots" id="dots"></div>
+  <div class="counter" id="counter"></div>
+  <button class="btn" id="next" aria-label="Siguiente"><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></button>
+</nav>
+<div class="hint"><kbd>←</kbd> <kbd>→</kbd> navegar · <kbd>O</kbd> vista general · <kbd>F</kbd> pantalla completa</div>
+
+<div class="overview" id="overview"><h4>Vista general</h4><div class="ov-grid" id="ovGrid"></div></div>
+<canvas class="confetti" id="confetti"></canvas>
+
+<script>
+(() => {
+  const slides = [...document.querySelectorAll('.slide')];
+  const dotsEl = document.getElementById('dots'), counter = document.getElementById('counter');
+  const progress = document.getElementById('progress'), ov = document.getElementById('overview'), ovGrid = document.getElementById('ovGrid');
+  let cur = -1, timers = [];
+
+  // Puntos y vista general
+  slides.forEach((s, i) => {
+    const d = document.createElement('button');
+    d.setAttribute('aria-label', 'Ir a ' + s.dataset.title);
+    d.onclick = () => go(i); dotsEl.appendChild(d);
+    const o = document.createElement('button');
+    o.className = 'ov-item'; o.innerHTML = `<span>${String(i + 1).padStart(2, '0')}</span>${s.dataset.title}`;
+    o.onclick = () => { go(i); toggleOv(false); }; ovGrid.appendChild(o);
+  });
+
+  // Efecto de escritura en terminales
+  function type(slide) {
+    timers.forEach(clearTimeout); timers = [];
+    slide.querySelectorAll('pre[data-code]').forEach((pre, k) => {
+      const txt = pre.dataset.code; pre.textContent = '';
+      const caret = document.createElement('span'); caret.className = 'caret';
+      let n = 0; const start = 500 + k * 450;
+      const step = () => {
+        pre.textContent = txt.slice(0, n); pre.appendChild(caret);
+        if (n++ < txt.length) timers.push(setTimeout(step, 28 + Math.random() * 30));
+        else timers.push(setTimeout(() => caret.remove(), 1600));
+      };
+      timers.push(setTimeout(step, start));
+    });
+  }
+  // Mostrar texto completo en diapositivas no activas
+  function fill(slide) { slide.querySelectorAll('pre[data-code]').forEach(p => p.textContent = p.dataset.code); }
+
+  function go(i) {
+    i = Math.max(0, Math.min(slides.length - 1, i));
+    if (i === cur) return;
+    slides.forEach((s, k) => {
+      s.classList.toggle('active', k === i);
+      s.classList.toggle('prev', k < i);
+      if (k !== i) fill(s);
+    });
+    slides[i].scrollTop = 0;
+    type(slides[i]);
+    [...dotsEl.children].forEach((d, k) => d.classList.toggle('on', k === i));
+    [...ovGrid.children].forEach((d, k) => d.classList.toggle('on', k === i));
+    counter.innerHTML = `<b>${String(i + 1).padStart(2, '0')}</b> / ${String(slides.length).padStart(2, '0')}`;
+    progress.style.width = ((i + 1) / slides.length * 100) + '%';
+    history.replaceState(null, '', '#' + (i + 1));
+    if (slides[i].hasAttribute('data-final') && cur !== -1) confetti();
+    cur = i;
+  }
+
+  // Copiar comandos
+  document.querySelectorAll('.copy').forEach(b => b.addEventListener('click', e => {
+    e.stopPropagation();
+    const code = b.closest('.term').querySelector('pre').dataset.code;
+    navigator.clipboard?.writeText(code).then(() => {
+      b.textContent = '¡Copiado!'; b.classList.add('ok');
+      setTimeout(() => { b.textContent = 'Copiar'; b.classList.remove('ok'); }, 1500);
+    });
+  }));
+
+  // Brillo que sigue al mouse en las tarjetas
+  document.querySelectorAll('.card').forEach(c => c.addEventListener('pointermove', e => {
+    const r = c.getBoundingClientRect();
+    c.style.setProperty('--mx', (e.clientX - r.left) + 'px'); c.style.setProperty('--my', (e.clientY - r.top) + 'px');
+  }));
+
+  const toggleOv = (f) => ov.classList.toggle('open', f);
+  const fs = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
+
+  document.getElementById('prev').onclick = () => go(cur - 1);
+  document.getElementById('next').onclick = () => go(cur + 1);
+  document.getElementById('ovBtn').onclick = () => toggleOv();
+  document.getElementById('fsBtn').onclick = fs;
+
+  document.addEventListener('keydown', e => {
+    if (['ArrowRight', 'PageDown', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); go(cur + 1); }
+    else if (['ArrowLeft', 'PageUp', 'Backspace'].includes(e.key)) { e.preventDefault(); go(cur - 1); }
+    else if (e.key === 'Home') go(0);
+    else if (e.key === 'End') go(slides.length - 1);
+    else if (e.key.toLowerCase() === 'o') toggleOv();
+    else if (e.key.toLowerCase() === 'f') fs();
+    else if (e.key === 'Escape') toggleOv(false);
+  });
+
+  // Deslizar en móviles
+  let sx = 0, sy = 0;
+  document.addEventListener('touchstart', e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+  document.addEventListener('touchend', e => {
+    const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) go(cur + (dx < 0 ? 1 : -1));
+  });
+
+  // Confeti en la última diapositiva
+  function confetti() {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const cv = document.getElementById('confetti'), ctx = cv.getContext('2d');
+    cv.width = innerWidth; cv.height = innerHeight;
+    const cols = ['#4f8cff', '#8b5cf6', '#3ddc84', '#ff8a3d', '#ffffff'];
+    const ps = Array.from({ length: 160 }, () => ({
+      x: innerWidth / 2 + (Math.random() - .5) * 200, y: innerHeight * .55,
+      vx: (Math.random() - .5) * 14, vy: -Math.random() * 16 - 6,
+      s: Math.random() * 7 + 4, r: Math.random() * 6, vr: (Math.random() - .5) * .3, c: cols[Math.random() * cols.length | 0]
+    }));
+    let f = 0;
+    (function tick() {
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      ps.forEach(p => { p.vy += .4; p.vx *= .99; p.x += p.vx; p.y += p.vy; p.r += p.vr;
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.fillStyle = p.c; ctx.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); ctx.restore(); });
+      if (f++ < 180) requestAnimationFrame(tick); else ctx.clearRect(0, 0, cv.width, cv.height);
+    })();
+  }
+
+  const h = parseInt(location.hash.slice(1), 10);
+  go(isNaN(h) ? 0 : h - 1);
+})();
+</script>
+</body>
+</html>
